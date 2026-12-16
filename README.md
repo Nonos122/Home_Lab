@@ -1,6 +1,10 @@
 # Home Lab
 
-This repo documents my home lab and everything I'm doing to it. It's currently living in my closet, and I'm just getting everything set up.
+This repo documents my home lab and everything I'm doing to it. It's currently living in my closet.
+
+# What im doing on here
+
+After a couple months of set up and work now ive been able to start self hosting different software like having my own cloud and other things. I've also been using this for school and other project as will be listed what im doing in each of the appropriate folders.
 
 > **Note:** Most of this was bought before RAM prices went up, so it was a lot cheaper at the time.
 
