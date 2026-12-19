@@ -1,0 +1,9 @@
+; Added to /etc/gitea/app.ini after the web installer.
+; Stops Gitea from loading anything from the internet on the isolated network.
+; Add these under the existing [server] section and [picture] section (don't create duplicates).
+[server]
+OFFLINE_MODE = true
+
+[picture]
+DISABLE_GRAVATAR = true
+ENABLE_FEDERATED_AVATAR = false

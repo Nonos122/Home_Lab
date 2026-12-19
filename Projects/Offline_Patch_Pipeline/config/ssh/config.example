@@ -1,0 +1,22 @@
+# ~/.ssh/config on my PC/laptop
+# `ssh lab` opens tunnels to all three web UIs through the bastion:
+#   Jenkins     http://localhost:8080
+#   Gitea       http://localhost:3000
+#   Artifactory http://localhost:8082
+Host lab
+    HostName 192.168.0.32
+    User tugwell
+    LocalForward 8080 10.50.0.30:8080
+    LocalForward 3000 10.50.0.20:3000
+    LocalForward 8082 10.50.0.40:8082
+
+# Direct SSH to machines on the isolated network, jumping through the bastion
+Host jenkins
+    HostName 10.50.0.30
+    User tugwell
+    ProxyJump lab
+
+Host artifactory
+    HostName 10.50.0.40
+    User tugwell
+    ProxyJump lab

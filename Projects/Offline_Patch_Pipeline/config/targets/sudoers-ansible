@@ -1,0 +1,2 @@
+# /etc/sudoers.d/ansible  (chmod 440, then check with `visudo -c`)
+ansible ALL=(ALL) NOPASSWD: ALL

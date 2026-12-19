@@ -1,0 +1,13 @@
+product: node_exporter
+artifactory_repo: "http://10.50.0.40:8082/artifactory/upgrades-generic-local"
+
+# Approved versions and their SHA-256 (verified on laptop, bastion, and Artifactory)
+node_exporter_sha256:
+  "1.12.1": "b51d8a76aa2a9156a55d501aca6276fae09e262259a5e4e831d2c2222f084e63"
+  "1.13.1": "5c00c5234f1ee45900b25539a5a0ab82146a098c15c16a4ec3bc855b597a6477"
+
+# Version to deploy (the pipeline overrides this)
+target_version: "1.12.1"
+
+# Why this upgrade exists
+finding: "LAB-001: node_exporter 1.12.1 flagged by scan; remediate by upgrading to 1.13.1"
