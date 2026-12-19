@@ -1,0 +1,8 @@
+# /etc/netplan/50-cloud-init.yaml on target-01 (use 10.50.0.102 on target-02)
+# Static IP, no gateway, no DNS: the target has no route off the isolated network.
+network:
+  version: 2
+  ethernets:
+    ens18:
+      dhcp4: false
+      addresses: [10.50.0.101/24]

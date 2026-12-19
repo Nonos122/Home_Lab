@@ -10,6 +10,11 @@ After a couple months of set up and work now ive been able to start self hosting
 
 <img width="4284" height="5712" alt="Home lab setup" src="https://github.com/user-attachments/assets/43039e33-c317-4962-9b38-db3330934c5a" />
 
+## Projects
+
+- **[Offline Patch Pipeline](Projects/Offline_Patch_Pipeline/)** – automated upgrades for an isolated network with Jenkins, Gitea, Artifactory and Ansible, including staging, approval gates and automatic rollback
+- **[Computer security labs](Projects/Com_Sec/)** – labs from my computer security class
+
 ## Services
 
 - Proxmox

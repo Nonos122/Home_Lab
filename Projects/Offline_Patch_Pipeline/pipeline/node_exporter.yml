@@ -1,0 +1,139 @@
+---
+- name: Install or upgrade node_exporter
+  hosts: targets
+  become: true
+  vars_files:
+    - vars/node_exporter.yml
+  vars:
+    version: "{{ target_version }}"
+    tarball: "node_exporter-{{ version }}.linux-amd64.tar.gz"
+    install_dir: "/opt/node_exporter/{{ version }}"
+    simulate_failure: false
+
+  tasks:
+    - name: Download from Artifactory and verify SHA-256 (runs on Jenkins)
+      ansible.builtin.get_url:
+        url: "{{ artifactory_repo }}/{{ product }}/{{ version }}/{{ tarball }}"
+        dest: "/tmp/{{ tarball }}"
+        checksum: "sha256:{{ node_exporter_sha256[version] }}"
+        url_username: "{{ lookup('env', 'ART_USER') }}"
+        url_password: "{{ lookup('env', 'ART_TOKEN') }}"
+        force_basic_auth: true
+      delegate_to: localhost
+      run_once: true
+      become: false
+
+    - name: Create the node_exporter service user
+      ansible.builtin.user:
+        name: node_exporter
+        system: true
+        shell: /usr/sbin/nologin
+        create_home: false
+
+    - name: Create the version folder
+      ansible.builtin.file:
+        path: "{{ install_dir }}"
+        state: directory
+        mode: "0755"
+
+    - name: Copy and unpack the verified tarball onto the target
+      ansible.builtin.unarchive:
+        src: "/tmp/{{ tarball }}"
+        dest: "{{ install_dir }}"
+        extra_opts: ["--strip-components=1"]
+        creates: "{{ install_dir }}/node_exporter"
+
+    - name: Record which version is active now (for rollback)
+      ansible.builtin.stat:
+        path: /usr/local/bin/node_exporter
+      register: current_link
+
+    - name: Remember the previous version's path
+      ansible.builtin.set_fact:
+        previous_binary: "{{ current_link.stat.lnk_source | default('') }}"
+
+    - name: Switch versions and check health (roll back if anything fails)
+      block:
+        - name: Point the active symlink at this version
+          ansible.builtin.file:
+            src: "{{ install_dir }}/node_exporter"
+            dest: /usr/local/bin/node_exporter
+            state: link
+            force: true
+          register: link_result
+
+        - name: Install the systemd service
+          ansible.builtin.template:
+            src: templates/node_exporter.service.j2
+            dest: /etc/systemd/system/node_exporter.service
+            mode: "0644"
+          register: unit_result
+
+        - name: Restart node_exporter if anything changed
+          ansible.builtin.systemd:
+            name: node_exporter
+            state: restarted
+            enabled: true
+            daemon_reload: true
+          when: link_result.changed or unit_result.changed
+
+        - name: Make sure the service is enabled and running
+          ansible.builtin.systemd:
+            name: node_exporter
+            enabled: true
+            state: started
+
+        - name: Simulated failure (only when testing rollback)
+          ansible.builtin.fail:
+            msg: "Simulated health check failure"
+          when: simulate_failure | bool
+
+        - name: "Health check: port 9100 is listening"
+          ansible.builtin.wait_for:
+            port: 9100
+            timeout: 30
+
+        - name: "Health check: metrics page answers"
+          ansible.builtin.uri:
+            url: http://localhost:9100/metrics
+            status_code: 200
+
+        - name: Read the running version
+          ansible.builtin.command: /usr/local/bin/node_exporter --version
+          register: ne_version
+          changed_when: false
+
+        - name: Confirm the right version is installed
+          ansible.builtin.assert:
+            that: "'version ' + version in (ne_version.stdout + ne_version.stderr)"
+            success_msg: "node_exporter {{ version }} is running"
+            fail_msg: "Expected {{ version }}, got: {{ ne_version.stdout }}{{ ne_version.stderr }}"
+
+      rescue:
+        - name: "ROLLBACK: point the symlink back to the previous version"
+          ansible.builtin.file:
+            src: "{{ previous_binary }}"
+            dest: /usr/local/bin/node_exporter
+            state: link
+            force: true
+          when: previous_binary | length > 0
+
+        - name: "ROLLBACK: restart on the previous version"
+          ansible.builtin.systemd:
+            name: node_exporter
+            state: restarted
+            daemon_reload: true
+          when: previous_binary | length > 0
+
+        - name: "ROLLBACK: confirm the previous version is serving"
+          ansible.builtin.wait_for:
+            port: 9100
+            timeout: 30
+          when: previous_binary | length > 0
+
+        - name: Report the failed upgrade
+          ansible.builtin.fail:
+            msg: >-
+              Upgrade to {{ version }} FAILED on {{ inventory_hostname }}
+              at task '{{ ansible_failed_task.name }}'.
+              Rolled back to {{ previous_binary | default('nothing (first install)') }}.

@@ -1,0 +1,5 @@
+# /var/lib/pgsql/data/pg_hba.conf  (only these two lines change)
+# Rocky defaults to `ident`, which checks the Linux username instead of a password.
+# TYPE  DATABASE        USER            ADDRESS                 METHOD
+host    all             all             127.0.0.1/32            scram-sha-256
+host    all             all             ::1/128                 scram-sha-256

@@ -1,0 +1,127 @@
+pipeline {
+  agent any
+
+  parameters {
+    string(name: 'TARGET_VERSION', defaultValue: '1.13.1',
+           description: 'node_exporter version to deploy (must be listed in vars/node_exporter.yml)')
+    string(name: 'FINDING', defaultValue: 'LAB-001',
+           description: 'Cyber finding or ticket this upgrade resolves')
+    booleanParam(name: 'SIMULATE_FAILURE', defaultValue: false,
+                 description: 'Force a failure on staging to test rollback')
+  }
+
+  options {
+    timestamps()
+    disableConcurrentBuilds()
+    buildDiscarder(logRotator(numToKeepStr: '30'))
+  }
+
+  environment {
+    ART_REPO   = 'http://10.50.0.40:8082/artifactory'
+    REPORT_DIR = 'reports'
+  }
+
+  stages {
+    stage('Validate request') {
+      steps {
+        script {
+          def sheet = readYaml file: 'vars/node_exporter.yml'
+          def approved = sheet.node_exporter_sha256
+          if (!approved.containsKey(params.TARGET_VERSION)) {
+            error "Version ${params.TARGET_VERSION} is not approved. Approved versions: ${approved.keySet()}"
+          }
+          env.EXPECTED_SHA256 = approved[params.TARGET_VERSION]
+          env.PRODUCT = sheet.product
+          env.TARGET_VERSION = params.TARGET_VERSION
+          env.SIMULATE_FAILURE = params.SIMULATE_FAILURE.toString()
+          echo "Request: ${env.PRODUCT} ${params.TARGET_VERSION} for finding ${params.FINDING}"
+        }
+        sh 'rm -rf "$REPORT_DIR" && mkdir -p "$REPORT_DIR"'
+      }
+    }
+
+    stage('Verify artifact in Artifactory') {
+      steps {
+        withCredentials([usernamePassword(credentialsId: 'artifactory-read',
+                                          usernameVariable: 'ART_USER',
+                                          passwordVariable: 'ART_TOKEN')]) {
+          sh '''
+            curl -sf -u "$ART_USER:$ART_TOKEN" \
+              "$ART_REPO/api/storage/upgrades-generic-local/$PRODUCT/$TARGET_VERSION/$PRODUCT-$TARGET_VERSION.linux-amd64.tar.gz" \
+              -o "$REPORT_DIR/artifact-info.json"
+          '''
+        }
+        script {
+          def info = readJSON file: "${env.REPORT_DIR}/artifact-info.json"
+          def stored = info.checksums.sha256
+          if (stored != env.EXPECTED_SHA256) {
+            error "Checksum mismatch! Artifactory has ${stored}, approved sheet says ${env.EXPECTED_SHA256}"
+          }
+          echo "Artifactory SHA-256 matches the approved value: ${stored}"
+        }
+      }
+    }
+
+    stage('Check playbook') {
+      steps {
+        sh 'ansible-playbook node_exporter.yml --syntax-check'
+      }
+    }
+
+    stage('Record versions before') {
+      steps {
+        sshagent(credentials: ['ansible-ssh-key']) {
+          sh 'set -o pipefail; ansible targets -m command -a "/usr/local/bin/node_exporter --version" --become | tee "$REPORT_DIR/versions-before.txt"'
+        }
+      }
+    }
+
+    stage('Upgrade staging') {
+      steps {
+        withCredentials([usernamePassword(credentialsId: 'artifactory-read',
+                                          usernameVariable: 'ART_USER',
+                                          passwordVariable: 'ART_TOKEN')]) {
+          sshagent(credentials: ['ansible-ssh-key']) {
+            sh 'set -o pipefail; ansible-playbook node_exporter.yml --limit staging -e target_version="$TARGET_VERSION" -e simulate_failure="$SIMULATE_FAILURE" | tee "$REPORT_DIR/staging.log"'
+          }
+        }
+      }
+    }
+
+    stage('Approve production') {
+      steps {
+        timeout(time: 1, unit: 'HOURS') {
+          input message: "Staging is running ${params.TARGET_VERSION} and passed health checks. Upgrade production for ${params.FINDING}?",
+                ok: 'Approve production upgrade'
+        }
+      }
+    }
+
+    stage('Upgrade production') {
+      steps {
+        withCredentials([usernamePassword(credentialsId: 'artifactory-read',
+                                          usernameVariable: 'ART_USER',
+                                          passwordVariable: 'ART_TOKEN')]) {
+          sshagent(credentials: ['ansible-ssh-key']) {
+            sh 'set -o pipefail; ansible-playbook node_exporter.yml --limit production -e target_version="$TARGET_VERSION" | tee "$REPORT_DIR/production.log"'
+          }
+        }
+      }
+    }
+  }
+
+  post {
+    always {
+      sshagent(credentials: ['ansible-ssh-key']) {
+        sh 'ansible targets -m command -a "/usr/local/bin/node_exporter --version" --become | tee "$REPORT_DIR/versions-after.txt" || true'
+      }
+      archiveArtifacts artifacts: 'reports/**', allowEmptyArchive: true
+    }
+    success {
+      echo "SUCCESS: ${params.FINDING} remediated. Both targets on node_exporter ${params.TARGET_VERSION}."
+    }
+    failure {
+      echo "FAILED: ${params.FINDING} not remediated. Check the stage logs and archived reports."
+    }
+  }
+}
