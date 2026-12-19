@@ -81,3 +81,5 @@ Offline_Patch_Pipeline/
 
 - No real passwords or tokens are in this repo. Credentials live in Jenkins' credential store, and tokens are entered with `read -s` so they never end up in shell history.
 - The Artifactory free (OSS) edition has no Debian repository, so packages live in a Generic repository and the playbook checks the SHA-256 itself.
+
+[← Back to Home Lab](../../README.md)

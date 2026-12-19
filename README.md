@@ -1,42 +1,56 @@
 # Home Lab
 
-This repo documents my home lab and everything I'm doing to it. It's currently living in my closet.
+This repo documents my home lab and everything I'm doing with it. It's currently living in my closet.
 
-# What im doing on here
+After a couple of months of setup, I'm now self-hosting my own services (cloud storage, photos, remote access) and using the lab for school labs and bigger projects. Everything is organized into the folders below.
 
-After a couple months of set up and work now ive been able to start self hosting different software like having my own cloud and other things. I've also been using this for school and other project as will be listed what im doing in each of the appropriate folders.
+<p align="center">
+  <img width="450" alt="Home lab rack" src="https://github.com/user-attachments/assets/43039e33-c317-4962-9b38-db3330934c5a" />
+</p>
 
-> **Note:** Most of this was bought before RAM prices went up, so it was a lot cheaper at the time.
+## Contents
 
-<img width="4284" height="5712" alt="Home lab setup" src="https://github.com/user-attachments/assets/43039e33-c317-4962-9b38-db3330934c5a" />
+- [Projects](#projects)
+- [Self-hosted services](#self-hosted-services)
+- [Hardware](#hardware)
+- [Repo layout](#repo-layout)
 
 ## Projects
 
-- **[Offline Patch Pipeline](Projects/Offline_Patch_Pipeline/)** – automated upgrades for an isolated network with Jenkins, Gitea, Artifactory and Ansible, including staging, approval gates and automatic rollback
-- **[Computer security labs](Projects/Com_Sec/)** – labs from my computer security class
+| Project | What it is |
+|---|---|
+| [Offline Patch Pipeline](Projects/Offline_Patch_Pipeline/) | Automated software upgrades for an isolated network with no internet, using Jenkins, Gitea, Artifactory and Ansible, with staging first, an approval gate and automatic rollback |
+| [Computer Security Labs](Projects/Computer_Security/) | Labs from my computer security class, run on this lab |
 
-## Services
+## Self-hosted services
 
-- Proxmox
-- Pi-hole
+Everything runs on Proxmox. See [Self_Hosting](Self_Hosting/) for how each one is set up.
 
-## Equipment
+| Service | What I use it for | Runs as |
+|---|---|---|
+| [NetBird](Self_Hosting/netbird.md) | Private VPN to reach the lab from anywhere, without opening ports on my router | LXC + client on the Proxmox host |
+| [Nextcloud](Self_Hosting/nextcloud.md) | My own cloud storage | LXC |
+| [Immich](Self_Hosting/immich.md) | Photo and video backup | LXC |
+| [Docker](Self_Hosting/docker-lxc.md) | Running containerized apps | LXC |
+| Pi-hole | Network-wide ad blocking and DNS | – |
 
-**Main server — Dell PowerEdge R730xd**
-- 2x Intel Xeon E5-2690 v4 @ 2.6GHz (28 cores total)
-- 128GB DDR4 RAM
-- 4x 1.2TB 10K SAS drives
+## Hardware
+
+> **Note:** Most of this was bought before RAM prices went up, so it was a lot cheaper at the time.
+
+**Main server: Dell PowerEdge R730xd**
+- 2x Intel Xeon E5-2690 v4 @ 2.6 GHz (28 cores / 56 threads total)
+- 128 GB DDR4 RAM
+- 4x 1.2 TB 10K SAS drives
+- Runs Proxmox VE
 
 **Other hardware**
-- Raspberry Pi 5 (8GB)
-- Basic monitor
-- Mouse & keyboard (using an old set)
-- Cable management <!-- wasn't 100% sure what you meant by "Cable Misic" — update this if I guessed wrong -->
+- Raspberry Pi 5 (8 GB)
 - TecMojo 12U rack
+- TP-Link 24-port unmanaged gigabit switch
 - PDU and UPS
-- TP-Link unmanaged switch
-
-## Equipment Links
+- Basic monitor, keyboard and mouse (an old set)
+- Cable management
 
 | Item | Link |
 |---|---|
@@ -49,7 +63,18 @@ After a couple months of set up and work now ive been able to start self hosting
 | VGA to VGA Cable (Pasow) | https://www.amazon.com/dp/B08B64KM93 |
 | Raspberry Pi 5 (8GB, Vilros kit) | https://www.amazon.com/dp/B0D232HN74 |
 
+## Repo layout
 
-
-
-
+```text
+Home_Lab/
+├── README.md                  this page
+├── Projects/
+│   ├── Offline_Patch_Pipeline/
+│   └── Computer_Security/
+└── Self_Hosting/
+    ├── README.md              index of services
+    ├── netbird.md
+    ├── nextcloud.md
+    ├── immich.md
+    └── docker-lxc.md
+```
